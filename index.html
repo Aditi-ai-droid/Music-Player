@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Soulix Music Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:'Poppins',sans-serif;
+  background:radial-gradient(circle at top,#020c1b,#000);
+  color:white;overflow-x:hidden;
+  opacity:0;transition:opacity 2s ease;
+}
+body.loaded{opacity:1;}
+canvas#particles-js{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;}
+.overlay{background-color:rgba(0,0,0,0.75);padding:60px 20px;min-height:100vh;position:relative;z-index:1;display:flex;}
+.mood-panel{
+  width:220px;display:flex;flex-direction:column;gap:15px;margin-right:40px;
+  background:rgba(255,255,255,0.05);backdrop-filter:blur(10px);
+  border:1px solid rgba(0,255,255,0.3);border-radius:20px;padding:20px;
+}
+.mood-panel h2{
+  font-size:1.5em;color:#00f2ff;text-shadow:0 0 10px #00f2ff;margin-bottom:15px;text-align:center;
+  animation:glow 2s ease-in-out infinite alternate;
+}
+@keyframes glow{from{text-shadow:0 0 5px #00f2ff,0 0 15px #00f2ff;}to{text-shadow:0 0 20px #00f2ff,0 0 40px #00f2ff;}}
+.mood-button{
+  background:rgba(0,255,255,0.1);border:2px solid #00f2ff;border-radius:30px;
+  color:white;padding:10px;font-weight:600;cursor:pointer;transition:all .3s ease;
+  text-align:center;display:flex;align-items:center;gap:10px;justify-content:center;
+}
+.mood-button span.emoji{font-size:1.2em;transition:transform .3s ease;}
+.mood-button:hover span.emoji{transform:rotate(-10deg) scale(1.2);}
+.mood-button:hover,.mood-button.active{background:#00f2ff;color:#000;box-shadow:0 0 20px #00f2ff;transform:scale(1.05);}
+.music-container{flex:1;text-align:center;}
+h1{font-size:3em;margin-bottom:20px;text-shadow:0 0 25px #00f2ff;letter-spacing:2px;animation:glow 3s ease-in-out infinite alternate;}
+.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:15px;margin-bottom:30px;}
+.tab-button{
+  background:none;border:2px solid #00f2ff;color:white;padding:12px 25px;border-radius:30px;
+  cursor:pointer;transition:all .3s ease;font-weight:600;position:relative;overflow:hidden;
+}
+.tab-button::after{content:"";position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,242,255,0.4),transparent);transition:.5s;}
+.tab-button:hover::after{left:100%;}
+.tab-button:hover,.tab-button.active{background-color:#00f2ff;color:#000;box-shadow:0 0 25px #00f2ff;transform:scale(1.05);}
+.tab-content{display:none;animation:fadeInUp 1s ease-in-out;}
+.tab-content.active{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:30px;
+  justify-content:center;
+}
+.embed-box{
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(0, 255, 255, 0.25);
+  backdrop-filter: blur(15px) saturate(180%);
+  border-radius: 25px;
+  padding: 15px;
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+  box-shadow: 0 0 25px rgba(0, 255, 255, 0.2), inset 0 0 10px rgba(255, 255, 255, 0.05);
+  transition: all .4s ease;
+  transform: translateY(10px);
+  position: relative;
+}
+.embed-box:hover {
+  transform: translateY(-5px) scale(1.04);
+  box-shadow: 0 0 40px rgba(0,255,255,0.6), inset 0 0 15px rgba(255,255,255,0.15);
+}
+iframe{border-radius:12px;width:100%;transition:transform .3s ease;}
+iframe:hover{transform:scale(1.02);}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(30px);}to{opacity:1;transform:translateY(0);}}
+.equalizer{position:fixed;bottom:25px;right:25px;display:flex;gap:4px;z-index:10;}
+.equalizer span{width:4px;height:20px;background:#00f2ff;animation:equalize 1s infinite ease-in-out;}
+.equalizer span:nth-child(2){animation-delay:.2s;}
+.equalizer span:nth-child(3){animation-delay:.4s;}
+.equalizer span:nth-child(4){animation-delay:.6s;}
+@keyframes equalize{0%,100%{height:10px;}50%{height:35px;}}
+.now-playing-bar{
+  position:fixed;bottom:0;left:0;width:100%;background:rgba(0,255,255,0.15);
+  text-align:center;padding:10px 0;font-weight:600;letter-spacing:1px;
+  border-top:1px solid #00f2ff;backdrop-filter:blur(8px);z-index:10;
+}
+@media(max-width:1024px){.overlay{flex-direction:column;}.mood-panel{flex-direction:row;overflow-x:auto;width:100%;margin-bottom:20px;}}
+@media(max-width:768px){h1{font-size:2em;}.tab-button{font-size:14px;padding:10px 15px;}}
+</style>
+</head>
+<body>
+<canvas id="particles-js"></canvas>
+<div class="overlay">
+  <div class="mood-panel">
+    <h2>🎭 Mood Selector</h2>
+    <button class="mood-button active" data-mood="motivational"><span class="emoji">💪</span>Motivational</button>
+    <button class="mood-button" data-mood="focus"><span class="emoji">🧠</span>Focus</button>
+    <button class="mood-button" data-mood="chill"><span class="emoji">😌</span>Chill</button>
+    <button class="mood-button" data-mood="happy"><span class="emoji">😄</span>Happy</button>
+    <button class="mood-button" data-mood="sad"><span class="emoji">😢</span>Sad</button>
+    <button class="mood-button" data-mood="Am song"><span class="emoji">🧘</span>Dhyanam</button>
+    <button class="mood-button" data-mood="party"><span class="emoji">🎉</span>Party</button>
+    <button class="mood-button" data-mood="party"><span class="emoji">😇</span>Magical Mantras</button>
+    <button class="mood-button" data-mood="party"><span class="emoji">🛤️</span>Safar Mixx!</button>
+    <button class="mood-button" data-mood="energetic"><span class="emoji">⚡</span>Energetic</button>
+    <button class="mood-button" data-mood="calmnight"><span class="emoji">🌙</span>Calm Night</button>
+    <button id="randomMood" class="mood-button">🎲 Surprise Me</button>
+  </div>
+
+  <div class="music-container">
+    <h1>🎶 Soulix Music Room</h1>
+    <div class="tabs">
+      <button class="tab-button active" data-tab="playlists">🎵 Playlists</button>
+      <button class="tab-button" data-tab="albums">💿 Albums</button>
+      <button class="tab-button" data-tab="tracks">🎧 Tracks</button>
+      <button id="ambience" class="tab-button">🌧️ Ambience</button>
+    </div>
+    <div id="playlists" class="tab-content active"></div>
+    <div id="albums" class="tab-content"></div>
+    <div id="tracks" class="tab-content"></div>
+  </div>
+</div>
+
+<div class="equalizer"><span></span><span></span><span></span><span></span></div>
+<div id="nowPlaying" class="now-playing-bar">Now Playing: <span id="trackTitle">None</span></div>
+<audio id="lofi" loop src="https://cdn.pixabay.com/audio/2022/03/15/audio_0c8ce2d27c.mp3"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/particles.js"></script>
+<script>
+particlesJS('particles-js',{
+  particles:{
+    number:{value:60},color:{value:"#00f2ff"},shape:{type:"circle"},
+    opacity:{value:0.3},size:{value:3},
+    move:{enable:true,speed:1.2,direction:"none",out_mode:"out"}
+  }
+});
+
+const moodData={
+  motivational:[
+    {src:'https://open.spotify.com/embed/playlist/6NVl3Vv7ZvEn5G7sn43I61'},
+    {src:'https://open.spotify.com/embed/playlist/3siLMITnQrALtszR4w6PPx'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWYBO1MoTDhZI'}
+  ],
+  focus:[
+    {src:'https://open.spotify.com/embed/playlist/3siLMITnQrALtszR4w6PPx'},
+    {src:'https://open.spotify.com/embed/playlist/6k03RKLqmIvGtjGNKzxXov'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DXcCnTAt8CfNe'}
+  ],
+  chill:[
+    {src:'https://open.spotify.com/embed/playlist/3wbdazhQCtW4NgvC5VtSca'},
+{src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX889U0CL85jj'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX3PIPIT6lEg5'}
+  ],
+  happy:[
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DXdPec7aLTmlC'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX3rxVfibe1L0'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWYBO1MoTDhZI'}
+  ],
+  sad:[
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX7qK8ma5wgG1'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX3YSRoSdA634'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWVrtsSlLKzro'}
+  ],
+  Amsong:[
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DXbEm2s9DyzpH'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX9Z3vMBN6EPf'}
+  ],
+party: [
+  {
+    src: "https://open.spotify.com/embed/playlist/2ov1HkT6KQjAV7yJ9LVsg7"
+  }
+],
+
+  energetic:[
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DX70RN3TfWWJh'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWZIOAPKUdaKS'}
+  ],
+  calmnight:[
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWSSrwtip3vZP'},
+    {src:'https://open.spotify.com/embed/playlist/37i9dQZF1DWXtlo6ENS92N'}
+  ]
+};
+
+const albums=[
+  'https://open.spotify.com/embed/album/6DEjYFkNZh67HP7R9PSZvv',
+  'https://open.spotify.com/embed/album/5ht7ItJgpBH7W6vJ5BqpPr',
+  'https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy'
+];
+const tracks=[
+  'https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC',
+  'https://open.spotify.com/embed/track/6habFhsOp2NvshLv26DqMb',
+  'https://open.spotify.com/embed/track/1zHlj4dQ8ZAtrayhuDDmkY'
+];
+
+const tabs=document.querySelectorAll('.tab-button');
+const contents=document.querySelectorAll('.tab-content');
+const moodButtons=document.querySelectorAll('.mood-button');
+const nowPlaying=document.getElementById('trackTitle');
+
+function loadMood(mood){
+  contents.forEach(c=>c.innerHTML='');
+  const data=moodData[mood];
+  data.forEach(item=>{
+    const div=document.createElement('div');
+    div.classList.add('embed-box');
+    const iframe=document.createElement('iframe');
+    iframe.src=item.src;
+    iframe.height=380;
+    iframe.allow='autoplay; clipboard-write; encrypted-media; fullscreen';
+    iframe.addEventListener('click',()=>{nowPlaying.innerText=`${mood.toUpperCase()} Playlist`;});
+    div.appendChild(iframe);
+    document.getElementById('playlists').appendChild(div);
+  });
+  tabs.forEach(t=>t.classList.remove('active'));
+  contents.forEach(c=>c.classList.remove('active'));
+  tabs[0].classList.add('active');
+  contents[0].classList.add('active');
+  localStorage.setItem('soulixMood',mood);
+}
+
+function loadAlbums(){
+  const container=document.getElementById('albums');
+  container.innerHTML='';
+  albums.forEach(src=>{
+    const div=document.createElement('div');
+    div.classList.add('embed-box');
+    div.innerHTML=`<iframe src="${src}" height="380" allow="autoplay; clipboard-write; encrypted-media; fullscreen"></iframe>`;
+    container.appendChild(div);
+  });
+}
+
+function loadTracks(){
+  const container=document.getElementById('tracks');
+  container.innerHTML='';
+  tracks.forEach(src=>{
+    const div=document.createElement('div');
+    div.classList.add('embed-box');
+    div.innerHTML=`<iframe src="${src}" height="380" allow="autoplay; clipboard-write; encrypted-media; fullscreen"></iframe>`;
+    container.appendChild(div);
+  });
+}
+
+moodButtons.forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    moodButtons.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    loadMood(btn.getAttribute('data-mood'));
+  });
+});
+
+tabs.forEach(button=>{
+  button.addEventListener('click',()=>{
+    tabs.forEach(t=>t.classList.remove('active'));
+    contents.forEach(c=>c.classList.remove('active'));
+    button.classList.add('active');
+    const tab=button.getAttribute('data-tab');
+    document.getElementById(tab)?.classList.add('active');
+    if(tab==='albums')loadAlbums();
+    if(tab==='tracks')loadTracks();
+  });
+});
+
+document.getElementById('randomMood').addEventListener('click',()=>{
+  const moods=Object.keys(moodData);
+  const random=moods[Math.floor(Math.random()*moods.length)];
+  moodButtons.forEach(b=>b.classList.remove('active'));
+  document.querySelector(`[data-mood="${random}"]`).classList.add('active');
+  loadMood(random);
+});
+
+document.getElementById('ambience').onclick=()=>{
+  const audio=document.getElementById('lofi');
+  if(audio.paused){audio.play();}else{audio.pause();}
+};
+
+window.addEventListener('load',()=>{
+  document.body.classList.add('loaded');
+  const savedMood=localStorage.getItem('soulixMood')||'motivational';
+  loadMood(savedMood);
+});
+</script>
+</body>
+</html>
